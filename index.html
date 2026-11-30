@@ -273,10 +273,11 @@
 
       /* ---------- profile / points / level ---------- */
       .avatar {
-        width: 3.2rem; height: 3.2rem; border-radius: 50%; flex-shrink: 0;
-        background: var(--green); color: #fff; display: grid; place-items: center;
+        width: 3.2rem; height: 3.2rem; border-radius: 50%; flex-shrink: 0; overflow: hidden;
+        background: var(--green-soft); color: var(--green-dark); display: grid; place-items: center;
         font-size: 1.5rem; font-weight: 800; border: 3px solid var(--gold);
       }
+      .avatar svg { display: block; }
       .game-card { margin-top: 12px; padding: 14px 16px; }
       .game-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .pts-badge {
@@ -325,6 +326,47 @@
       .tbar-row .goalbar { flex: 1; margin-top: 0; }
       .tbar-row .t-pct { font-weight: 800; color: var(--green-dark); min-width: 2.8rem; text-align: right; }
       @media (prefers-color-scheme: dark) { .tbar-row .t-pct { color: var(--green); } }
+
+      /* ---------- 育成キャラ（アバター進化） ---------- */
+      .char-card { margin-top: 12px; text-align: center; padding: 16px; overflow: hidden; }
+      .char-card .char-label { font-size: 0.8rem; font-weight: 800; color: var(--dim); letter-spacing: 0.1em; }
+      .char-stage-name { font-size: 1.4rem; font-weight: 800; margin-top: 2px; }
+      .char-stage { display: grid; place-items: center; min-height: 128px; padding: 4px 0 2px; }
+      .char-stage svg { display: block; animation: charFloat 3.2s ease-in-out infinite; }
+      @keyframes charFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+      @media (prefers-reduced-motion: reduce) { .char-stage svg { animation: none; } }
+      .char-title { font-weight: 800; color: var(--green-dark); margin-top: 2px; }
+      @media (prefers-color-scheme: dark) { .char-title { color: var(--green); } }
+      .char-bar { max-width: 340px; margin: 10px auto 0; }
+      .char-next { font-size: 0.88rem; font-weight: 700; color: var(--dim); margin-top: 6px; }
+      .char-card .howto-btn { max-width: 340px; margin-left: auto; margin-right: auto; }
+
+      /* ---------- モーダル（進化のお祝い・進化ずかん） ---------- */
+      .modal {
+        position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+        background: rgba(10, 22, 12, 0.55); padding: 18px;
+      }
+      .modal-box {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+        box-shadow: var(--shadow); padding: 22px 18px; width: 100%; max-width: 430px;
+        max-height: 88vh; overflow-y: auto; text-align: center;
+      }
+      .evo-title { font-size: 1.5rem; font-weight: 800; margin: 0 0 4px; }
+      .evo-char { display: grid; place-items: center; padding: 6px 0 2px; }
+      .evo-char svg { display: block; }
+      .evo-name { font-size: 1.18rem; font-weight: 800; margin: 6px 0 4px; }
+      .evo-desc { color: var(--dim); font-weight: 700; margin: 0 0 16px; }
+      .zukan-box { text-align: left; }
+      .zukan-box h3 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 800; text-align: center; }
+      .zukan-row { display: flex; align-items: center; gap: 12px; padding: 8px 8px; border-bottom: 1px dashed var(--line); }
+      .zukan-row:last-of-type { border-bottom: none; }
+      .zukan-row.current { background: var(--green-soft); border-radius: 12px; }
+      .zukan-char { width: 62px; height: 62px; flex-shrink: 0; display: grid; place-items: center; }
+      .zukan-char svg { display: block; }
+      .zukan-char.sil svg { filter: brightness(0); opacity: 0.28; }
+      .zukan-name { font-weight: 800; }
+      .zukan-sub { font-size: 0.85rem; color: var(--dim); font-weight: 700; }
+      .zukan-close-row { text-align: center; margin-top: 14px; }
     </style>
   </head>
   <body>
@@ -364,6 +406,16 @@
             <p class="sub" style="margin:0;" id="me-sub">今日もコツコツがんばろう！</p>
           </div>
           <button id="logout-btn" class="logout-btn">ログアウト</button>
+        </div>
+
+        <div class="card char-card">
+          <div class="char-label">マイキャラ</div>
+          <div class="char-stage-name" id="char-stage-name">たまご選手</div>
+          <div class="char-stage" id="char-stage" aria-hidden="true"></div>
+          <div class="char-title" id="char-title"></div>
+          <div class="goalbar char-bar"><div id="char-fill" style="width:0%"></div></div>
+          <div class="char-next" id="char-next"></div>
+          <button id="zukan-btn" class="howto-btn">📖 進化ずかんを見る</button>
         </div>
 
         <div class="stat-row">
@@ -577,6 +629,27 @@
         <a class="sheet-link" href="https://docs.google.com/spreadsheets/d/11hYsUO39468sPgaOVD8aV8BsKhbO1WgO0N_hyB56JRM/edit" target="_blank" rel="noopener">記録のGoogleシートを開く（生データ）→</a>
       </section>
 
+      <!-- ======== 進化のお祝いモーダル ======== -->
+      <div id="evo-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="evo-name">
+        <div class="modal-box">
+          <p class="evo-title">🎉 進化した！</p>
+          <div class="evo-char" id="evo-char" aria-hidden="true"></div>
+          <p class="evo-name" id="evo-name"></p>
+          <p class="evo-desc" id="evo-desc"></p>
+          <button id="evo-close" class="btn">やったー！</button>
+        </div>
+      </div>
+
+      <!-- ======== 進化ずかんモーダル ======== -->
+      <div id="zukan-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="zukan-title">
+        <div class="modal-box zukan-box">
+          <h3 id="zukan-title">進化ずかん</h3>
+          <p class="sub" style="text-align:center; margin-bottom:8px;">ポイントをためてレベルが上がると、マイキャラが進化するよ。</p>
+          <div id="zukan-list"></div>
+          <div class="zukan-close-row"><button id="zukan-close" class="btn">とじる</button></div>
+        </div>
+      </div>
+
       <p class="foot-note">記録はチームのGoogleシートに保存されます</p>
     </main>
 
@@ -768,6 +841,183 @@
         return null;
       }
 
+      /* ---------------- 育成キャラ（レベルで進化するアバター） ---------------- */
+      // 段階はレベル連動。ポイント計算（10pt/種目・全種目ボーナス20pt・50ptでLvアップ）は既存のまま。
+      var STAGES = [
+        { lv: 1, name: "たまご選手" },
+        { lv: 2, name: "ひよっこ選手" },
+        { lv: 4, name: "期待の新人" },
+        { lv: 6, name: "レギュラー候補" },
+        { lv: 9, name: "レギュラー" },
+        { lv: 12, name: "主力" },
+        { lv: 16, name: "エース" },
+        { lv: 21, name: "キャプテン" },
+        { lv: 30, name: "レジェンド" }
+      ];
+      var STAGE_SIZES = [118, 130, 140, 150, 162, 172, 184, 196, 210];
+      var evoPendingStage = null;
+      function stageIndexOf(lv) {
+        var idx = 0;
+        STAGES.forEach(function (s, i) { if (lv >= s.lv) idx = i; });
+        return idx;
+      }
+      function sparklePath(x, y, s) {
+        return '<path transform="translate(' + x + ' ' + y + ') scale(' + s + ')" d="M0,-11 L2.6,-2.6 L11,0 L2.6,2.6 L0,11 L-2.6,2.6 L-11,0 L-2.6,-2.6 Z" fill="#f2b705" stroke="#d99a00" stroke-width="1"/>';
+      }
+      // 段階ごとの姿をインラインSVGで描く（紺×ゴールドのチームカラー）
+      function buildCharSVG(stage, size, uid) {
+        var navy = "#1d3a6e", navyD = "#12264a", gold = "#f2b705", skin = "#ffd9b3", ink2 = "#22304a";
+        var bodyFill = stage >= 9 ? "url(#gld-" + uid + ")" : navy;
+        var p = [];
+        p.push('<svg viewBox="0 0 200 200" width="' + size + '" height="' + size + '" role="img" aria-label="育成キャラ 第' + stage + '段階">');
+        p.push('<defs>' +
+          '<radialGradient id="aur-' + uid + '"><stop offset="0%" stop-color="#ffd94d" stop-opacity="0.85"/><stop offset="55%" stop-color="#f58a3c" stop-opacity="0.45"/><stop offset="100%" stop-color="#f58a3c" stop-opacity="0"/></radialGradient>' +
+          '<linearGradient id="gld-' + uid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffe97a"/><stop offset="55%" stop-color="#f2b705"/><stop offset="100%" stop-color="#d99a00"/></linearGradient>' +
+          '</defs>');
+        // 第7段階〜：炎のようなオーラ
+        if (stage >= 7) {
+          p.push('<circle cx="100" cy="106" r="88" fill="url(#aur-' + uid + ')"/>');
+          p.push('<path d="M26,178 C14,150 20,124 34,104 C32,128 40,140 47,149 C40,165 36,173 26,178 Z" fill="#f58a3c" opacity="0.85"/>');
+          p.push('<path d="M174,178 C186,150 180,124 166,104 C168,128 160,140 153,149 C160,165 164,173 174,178 Z" fill="#f58a3c" opacity="0.85"/>');
+          p.push('<path d="M100,197 C88,179 92,161 100,147 C108,161 112,179 100,197 Z" fill="#f2b705" opacity="0.8"/>');
+        }
+        if (stage === 1) {
+          // 第1段階：たまご＋野球帽子だけ
+          p.push('<ellipse cx="74" cy="181" rx="14" ry="6" fill="' + navyD + '"/>');
+          p.push('<ellipse cx="126" cy="181" rx="14" ry="6" fill="' + navyD + '"/>');
+          p.push('<ellipse cx="100" cy="118" rx="50" ry="60" fill="#fff6e0" stroke="' + navy + '" stroke-width="3"/>');
+          p.push('<circle cx="84" cy="112" r="4" fill="' + ink2 + '"/><circle cx="116" cy="112" r="4" fill="' + ink2 + '"/>');
+          p.push('<circle cx="69" cy="126" r="5" fill="#f5a3a3" opacity="0.6"/><circle cx="131" cy="126" r="5" fill="#f5a3a3" opacity="0.6"/>');
+          p.push('<path d="M92,124 Q100,132 108,124" fill="none" stroke="' + ink2 + '" stroke-width="3" stroke-linecap="round"/>');
+          p.push('<path d="M56,86 A46,40 0 0 1 144,86 Z" fill="' + navy + '"/>');
+          p.push('<ellipse cx="100" cy="87" rx="54" ry="7" fill="' + navyD + '"/>');
+          p.push('<circle cx="100" cy="48" r="4.5" fill="' + gold + '"/>');
+        } else {
+          // 第3段階〜：バット（手の後ろに描く）
+          if (stage >= 3) {
+            p.push('<g transform="rotate(24 148 118)"><rect x="143" y="26" width="10" height="92" rx="5" fill="#d9a066" stroke="#a06a35" stroke-width="2"/><rect x="143" y="94" width="10" height="24" rx="4" fill="' + navyD + '"/></g>');
+          }
+          // 脚・靴
+          p.push('<rect x="80" y="134" width="40" height="34" rx="7" fill="#ffffff" stroke="#b9c6d8" stroke-width="2"/>');
+          p.push('<ellipse cx="82" cy="172" rx="13" ry="6" fill="' + navyD + '"/><ellipse cx="118" cy="172" rx="13" ry="6" fill="' + navyD + '"/>');
+          // 腕（袖）
+          p.push('<path d="M70,94 L55,126" stroke="' + bodyFill + '" stroke-width="13" stroke-linecap="round" fill="none"/>');
+          p.push('<path d="M130,94 L145,120" stroke="' + bodyFill + '" stroke-width="13" stroke-linecap="round" fill="none"/>');
+          // 体（ユニフォーム）
+          p.push('<rect x="67" y="82" width="66" height="58" rx="16" fill="' + bodyFill + '" stroke="' + navyD + '" stroke-width="2"/>');
+          p.push('<path d="M88,84 L100,95 L112,84 L112,91 L100,101 L88,91 Z" fill="#ffffff" opacity="0.92"/>');
+          p.push('<path d="M100,99 L100,138" stroke="' + gold + '" stroke-width="3"/>');
+          p.push('<circle cx="92" cy="108" r="2.6" fill="' + gold + '"/><circle cx="92" cy="123" r="2.6" fill="' + gold + '"/>');
+          // 手
+          p.push('<circle cx="55" cy="128" r="7" fill="' + skin + '"/>');
+          p.push('<circle cx="146" cy="122" r="7" fill="' + skin + '"/>');
+          // 第4段階〜：グラブ
+          if (stage >= 4) {
+            p.push('<circle cx="49" cy="133" r="14" fill="#b06a2c" stroke="#7c4517" stroke-width="2.5"/>');
+            p.push('<circle cx="49" cy="133" r="7" fill="none" stroke="#7c4517" stroke-width="2" stroke-dasharray="3 3"/>');
+          }
+          // 第8段階〜：キャプテンマーク（腕章）
+          if (stage >= 8) {
+            p.push('<g transform="rotate(38 136 104)"><rect x="127" y="98" width="18" height="12" rx="3" fill="' + gold + '" stroke="#d99a00" stroke-width="1.5"/><text x="136" y="108" font-size="9.5" font-weight="800" text-anchor="middle" fill="#4a3500">C</text></g>');
+          }
+          // 頭と顔
+          p.push('<circle cx="75" cy="57" r="5" fill="' + skin + '"/><circle cx="125" cy="57" r="5" fill="' + skin + '"/>');
+          p.push('<circle cx="100" cy="57" r="25" fill="' + skin + '"/>');
+          p.push('<circle cx="91" cy="55" r="3.2" fill="' + ink2 + '"/><circle cx="109" cy="55" r="3.2" fill="' + ink2 + '"/>');
+          p.push('<circle cx="79" cy="65" r="4" fill="#f5a3a3" opacity="0.55"/><circle cx="121" cy="65" r="4" fill="#f5a3a3" opacity="0.55"/>');
+          p.push('<path d="M93,65 Q100,71 107,65" fill="none" stroke="' + ink2 + '" stroke-width="2.6" stroke-linecap="round"/>');
+          if (stage >= 5) {
+            // 第5段階〜：ヘルメット
+            p.push('<path d="M71,58 A29,27 0 0 1 129,58 Z" fill="' + bodyFill + '" stroke="' + navyD + '" stroke-width="2"/>');
+            p.push('<rect x="117" y="50" width="13" height="22" rx="6" fill="' + bodyFill + '" stroke="' + navyD + '" stroke-width="2"/>');
+            p.push('<path d="M100,32 L100,50" stroke="' + gold + '" stroke-width="3"/>');
+          } else {
+            // 第2〜4段階：野球帽子
+            p.push('<path d="M74,51 A26,21 0 0 1 126,51 Z" fill="' + navy + '"/>');
+            p.push('<ellipse cx="100" cy="52" rx="35" ry="6" fill="' + navyD + '"/>');
+            p.push('<circle cx="100" cy="31" r="3.5" fill="' + gold + '"/>');
+          }
+        }
+        // 第6段階〜：キラキラ（星）エフェクト
+        if (stage >= 6) {
+          p.push(sparklePath(26, 40, 1));
+          p.push(sparklePath(174, 34, 0.8));
+          p.push(sparklePath(181, 116, 0.65));
+          p.push(sparklePath(19, 122, 0.7));
+        }
+        // 第9段階：後光と王冠
+        if (stage >= 9) {
+          p.push('<ellipse cx="100" cy="9" rx="28" ry="6" fill="none" stroke="url(#gld-' + uid + ')" stroke-width="4"/>');
+          p.push('<path d="M76,36 L82,18 L93,29 L100,14 L107,29 L118,18 L124,36 Z" fill="url(#gld-' + uid + ')" stroke="#d99a00" stroke-width="2" stroke-linejoin="round"/>');
+          p.push('<circle cx="82" cy="16" r="3" fill="' + gold + '"/><circle cx="100" cy="12" r="3.4" fill="' + gold + '"/><circle cx="118" cy="16" r="3" fill="' + gold + '"/>');
+        }
+        p.push('</svg>');
+        return p.join("");
+      }
+      function renderCharacter(pts, lv) {
+        var idx = stageIndexOf(lv);
+        var st = STAGES[idx];
+        $("char-stage").innerHTML = buildCharSVG(idx + 1, STAGE_SIZES[idx], "main");
+        $("char-stage-name").textContent = st.name;
+        $("char-title").textContent = "称号「" + titleOf(lv) + "」 ・ Lv." + lv + " ・ " + pts + "pt";
+        if (idx < STAGES.length - 1) {
+          var next = STAGES[idx + 1];
+          var startPts = (st.lv - 1) * 50;
+          var endPts = (next.lv - 1) * 50;
+          var pct = Math.max(0, Math.min(100, Math.round((pts - startPts) / (endPts - startPts) * 100)));
+          $("char-fill").style.width = pct + "%";
+          $("char-next").textContent = "次の進化「" + next.name + "」（Lv." + next.lv + "）まで あと " + (endPts - pts) + "pt";
+        } else {
+          $("char-fill").style.width = "100%";
+          $("char-next").textContent = "最終進化に到達！チームのレジェンドだ！";
+        }
+      }
+      // ログイン後、前回見た段階より上がっていたら1回だけお祝いを出す
+      function checkEvolution() {
+        if (!S.me) return;
+        var idx = stageIndexOf(levelOf(calcPoints()));
+        var key = "jishu_char_stage_" + S.me.id;
+        var prev = null;
+        try {
+          var v = localStorage.getItem(key);
+          if (v !== null && v !== "") prev = parseInt(v, 10);
+        } catch (e) { /* 保存できない環境ではお祝いを出さない */ return; }
+        if (prev === null || !isFinite(prev)) {
+          try { localStorage.setItem(key, String(idx)); } catch (e2) {}
+          return;
+        }
+        if (idx > prev) {
+          evoPendingStage = idx;
+          $("evo-char").innerHTML = buildCharSVG(idx + 1, 176, "evo");
+          $("evo-name").textContent = "「" + STAGES[idx].name + "」に進化した！";
+          $("evo-desc").textContent = S.me.name + " 選手のマイキャラが、がんばりの成果で新しい姿になったよ。この調子で自主トレを続けよう！";
+          $("evo-modal").classList.remove("hidden");
+        } else {
+          try { localStorage.setItem(key, String(idx)); } catch (e3) {}
+        }
+      }
+      function renderZukan() {
+        var lv = levelOf(calcPoints());
+        var cur = stageIndexOf(lv);
+        var list = $("zukan-list");
+        list.innerHTML = "";
+        STAGES.forEach(function (s, i) {
+          var reached = lv >= s.lv;
+          var row = document.createElement("div");
+          row.className = "zukan-row" + (i === cur ? " current" : "");
+          row.innerHTML =
+            '<div class="zukan-char' + (reached ? "" : " sil") + '"></div>' +
+            '<div><div class="zukan-name"></div><div class="zukan-sub"></div></div>';
+          row.querySelector(".zukan-char").innerHTML = buildCharSVG(i + 1, 62, "z" + i);
+          row.querySelector(".zukan-name").textContent = "第" + (i + 1) + "段階 " + (reached ? s.name : "？？？");
+          row.querySelector(".zukan-sub").textContent =
+            i === cur ? "いまの姿だよ" :
+            reached ? "到達ずみ（Lv." + s.lv + "〜）" :
+            "Lv." + s.lv + " で進化";
+          list.appendChild(row);
+        });
+      }
+
       /* ---------------- login ---------------- */
       function loadMembers() {
         $("login-loading").classList.remove("hidden");
@@ -829,6 +1079,7 @@
           hideBanner();
           showView("view-main");
           renderMain();
+          checkEvolution();
         }).catch(function () {
           btn.disabled = false; btn.textContent = "ログイン";
           showBanner("つながりませんでした。もう一度試してね。", "err");
@@ -847,7 +1098,8 @@
       function renderHeader() {
         if (!S.me) return;
         $("me-name").textContent = S.me.name;
-        $("me-avatar").textContent = String(S.me.name || "？").charAt(0);
+        // ヘッダーのアバターは育成キャラの現在段階のミニ版
+        $("me-avatar").innerHTML = buildCharSVG(stageIndexOf(levelOf(calcPoints())) + 1, 42, "head");
         var parts = [];
         if (S.me.number !== undefined && S.me.number !== null && String(S.me.number) !== "") parts.push("背番号 " + S.me.number);
         if (ownPosition()) parts.push(ownPosition());
@@ -880,6 +1132,7 @@
         $("title-next").textContent = nt ?
           "次の称号「" + nt[1] + "」まであと " + ((nt[0] - 1) * 50 - pts) + "pt" :
           "最高の称号に到達！";
+        renderCharacter(pts, lv);
         renderRing();
       }
       function renderRing() {
@@ -1734,6 +1987,27 @@
       }
 
       /* ---------------- events ---------------- */
+      $("zukan-btn").addEventListener("click", function () {
+        renderZukan();
+        $("zukan-modal").classList.remove("hidden");
+      });
+      $("zukan-close").addEventListener("click", function () {
+        $("zukan-modal").classList.add("hidden");
+      });
+      $("zukan-modal").addEventListener("click", function (e) {
+        if (e.target === this) this.classList.add("hidden");
+      });
+      $("evo-close").addEventListener("click", function () {
+        $("evo-modal").classList.add("hidden");
+        // 閉じたら現在の段階を保存して、次回は再表示しない
+        if (S.me && evoPendingStage !== null) {
+          try { localStorage.setItem("jishu_char_stage_" + S.me.id, String(evoPendingStage)); } catch (e) {}
+          evoPendingStage = null;
+        }
+      });
+      $("evo-modal").addEventListener("click", function (e) {
+        if (e.target === this) $("evo-close").click();
+      });
       $("login-btn").addEventListener("click", doLogin);
       $("profile-toggle").addEventListener("click", function () {
         var p = $("profile-panel");
